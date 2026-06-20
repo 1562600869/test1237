@@ -10,7 +10,7 @@ from storage import (
 )
 
 
-ROOM_TYPES = ["小会议室", "大会议室", "多功能厅", "培训室"]
+ROOM_TYPES = ("小会议室", "大会议室", "多功能厅", "培训室")
 
 
 def validate_room_type(room_type):
@@ -19,13 +19,17 @@ def validate_room_type(room_type):
     return True, ""
 
 
+def parse_time_str(t):
+    return datetime.strptime(t, "%H:%M").time()
+
+
 def validate_time(start, end):
     try:
-        start_dt = datetime.strptime(start, "%H:%M")
-        end_dt = datetime.strptime(end, "%H:%M")
+        start_t = parse_time_str(start)
+        end_t = parse_time_str(end)
     except ValueError:
         return False, "时间格式错误，应为 HH:MM"
-    if end_dt <= start_dt:
+    if end_t <= start_t:
         return False, "结束时间必须晚于开始时间"
     return True, ""
 
@@ -41,8 +45,8 @@ def validate_date(date_str):
 def check_overlap(room_id, date, start, end, exclude_booking_id=None):
     bookings = list_bookings()
     try:
-        new_start = datetime.strptime(f"{date} {start}", "%Y-%m-%d %H:%M")
-        new_end = datetime.strptime(f"{date} {end}", "%Y-%m-%d %H:%M")
+        new_start = parse_time_str(start)
+        new_end = parse_time_str(end)
     except ValueError:
         return True, "时间格式错误"
 
@@ -52,8 +56,8 @@ def check_overlap(room_id, date, start, end, exclude_booking_id=None):
         if exclude_booking_id and b["id"] == exclude_booking_id:
             continue
         try:
-            exist_start = datetime.strptime(f"{b['date']} {b['start']}", "%Y-%m-%d %H:%M")
-            exist_end = datetime.strptime(f"{b['date']} {b['end']}", "%Y-%m-%d %H:%M")
+            exist_start = parse_time_str(b["start"])
+            exist_end = parse_time_str(b["end"])
         except ValueError:
             continue
         if new_start < exist_end and new_end > exist_start:
@@ -128,12 +132,14 @@ def get_room_schedule(room_id, date):
 
 def calc_duration_hours(start, end):
     try:
-        s = datetime.strptime(start, "%H:%M")
-        e = datetime.strptime(end, "%H:%M")
-        delta = e - s
-        return delta.total_seconds() / 3600.0
+        s = parse_time_str(start)
+        e = parse_time_str(end)
     except ValueError:
         return 0.0
+    if e <= s:
+        return 0.0
+    delta_minutes = (e.hour * 60 + e.minute) - (s.hour * 60 + s.minute)
+    return delta_minutes / 60.0
 
 
 def get_monthly_usage(month):
